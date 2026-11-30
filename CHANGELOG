@@ -2,6 +2,11 @@
 ChangeLog
 *********
 
+26.6.2 (2026-11-30)
+===================
+
+- Share aiphttp client sessions for short-lived requests to OSF
+
 26.6.1 (2026-10-19)
 ===================
 
