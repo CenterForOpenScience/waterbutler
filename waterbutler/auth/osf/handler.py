@@ -91,6 +91,9 @@ class OsfAuthHandler(BaseAuthHandler):
         if view_only:
             view_only = view_only[0].decode()
 
+        # The bundle comes from the client's query string or JSON body, so any ``metrics`` in it
+        # is replaced here
+        bundle = dict(bundle, metrics=self._request_metrics(request))
         payload = (await self.make_request(
             self.build_payload(bundle, cookie=cookie, view_only=view_only),
             headers,
@@ -135,12 +138,7 @@ class OsfAuthHandler(BaseAuthHandler):
                 'intent': intent,           # what is the user trying to do?
                 'path': path,
                 'version': version,
-                'metrics': {
-                    'referrer': request.headers.get('Referer'),
-                    'user_agent': request.headers.get('User-Agent'),
-                    'origin': request.headers.get('Origin'),
-                    'uri': request.uri,
-                }
+                'metrics': self._request_metrics(request),
             }, cookie=cookie, view_only=view_only),
             headers,
             dict(request.cookies)
@@ -148,6 +146,21 @@ class OsfAuthHandler(BaseAuthHandler):
 
         payload['auth']['callback_url'] = payload['callback_url']
         return payload
+
+    @staticmethod
+    def _request_metrics(request):
+        """Details of the request for the OSF's download metrics and counts."""
+        return {
+            'referrer': request.headers.get('Referer'),
+            'user_agent': request.headers.get('User-Agent'),
+            'origin': request.headers.get('Origin'),
+            'uri': request.uri,
+            # The OSF works out the client's address from this chain, reading it from the right
+            # past our own proxies.  ``request.remote_ip`` isn't enough for that: it depends on how
+            # the proxies in front of WB are set up, and on an X-Real-IP header that may have come
+            # from the client.
+            'forwarded_for': request.headers.get('X-Forwarded-For'),
+        }
 
     def _determine_actions(self, resource, provider, request, action=None,
                            auth_type=AuthType.SOURCE, path='', version=None):
