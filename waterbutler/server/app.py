@@ -1,7 +1,7 @@
-import os
 import signal
 import asyncio
 import logging
+import posixpath
 from functools import partial
 
 import tornado.web
@@ -35,7 +35,7 @@ def sig_handler(sig, frame):
 
 def api_to_handlers(api):
     return [
-        (os.path.join('/', api.PREFIX, pattern.lstrip('/')), handler)
+        (posixpath.join('/', api.PREFIX, pattern.lstrip('/')), handler)
         for (pattern, handler) in api.HANDLERS
     ]
 
