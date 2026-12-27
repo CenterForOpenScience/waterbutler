@@ -33,10 +33,21 @@ class OSFStorageProvider(provider.BaseProvider):
 
     ``osfstorage`` is actually a pair of providers.  One is the metadata provider, the other is the
     actual storage provider, where the data is kept.  The OSF is the metadata provider.  Any
-    metadata queries about objects in ``osfstorage`` are routed to the OSF to be answered.  For
-    https://osf.io, the storage provider is ``cloudfiles``. For local testing the ``filesystem``
-    provider is used instead.  Uploads and downloads are routed to and from the storage provider,
-    with additional queries to the metadata provider to set and get metadata about the object.
+    metadata queries about objects in ``osfstorage`` are routed to the OSF to be answered.
+    Uploads and downloads use the storage provider specified in the OSF authorization response.
+
+    For local testing only, the ``filesystem`` provider needs a ``folder`` alongside ``provider``
+    in the ``storage`` section of the response's ``settings`` dictionary. For example::
+
+        {
+            "storage": {
+                "provider": "filesystem",
+                "folder": "/tmp/osfstorage"
+            }
+        }
+
+    This is a fragment of the provider settings. WaterButler reads the folder from these
+    settings, so setting ``FILESYSTEM_PROVIDER_CONFIG_FOLDER`` in its environment has no effect.
     """
 
     __version__ = '0.0.1'
@@ -132,12 +143,13 @@ class OSFStorageProvider(provider.BaseProvider):
             return base.child(path, folder=folder)
 
     def make_provider(self, settings_data):
-        """Requests on different files may need to use different providers,
-        instances, e.g. when different files lives in different containers
-        within a provider. This helper creates a single-use provider instance
-        that optionally overrides the settings.
+        """Return the storage provider for this OSFStorageProvider instance.
 
-        :param dict settings_data: Overridden settings
+        The first call creates the provider using ``self.settings['storage']`` and
+        ``self.credentials['storage']``. Subsequent calls reuse the same provider.
+
+        :param dict settings_data: Currently unused. Settings passed by ``download`` from
+            file metadata do not override the storage settings.
         """
         if not getattr(self, '_inner_provider', None):
             self._inner_provider = utils.make_provider(
